@@ -23,6 +23,8 @@ public:
     Node(const Node&);
     virtual ~Node();
 
+    virtual nlohmann::json Pack() override;
+
     virtual void Ready(); // Children are ready.
     virtual void Update(float deltaTime);
     virtual void PhysicsUpdate();
@@ -39,9 +41,6 @@ public:
         }
     }
 
-    void Set(std::string_view name, const Variant& value);
-    Variant Get(std::string_view name);
-
     void SetName(const std::string& name);
     const std::string& GetName();
     void SetParent(Node* parent);
@@ -53,11 +52,7 @@ public:
     std::unique_ptr<Node> UnlinkChild(const std::string& child);
     void DeleteChild(const std::string& child);
     std::vector<std::unique_ptr<Node>>& GetVecChildren();
-
-    /**
-     * Packs a node using it's serializable properties into a json object.
-     */
-    virtual nlohmann::json Pack();
+    void ForEachNodeInTree(std::function<bool(Node*)> func);
 
     static void RegisterClass();
 };

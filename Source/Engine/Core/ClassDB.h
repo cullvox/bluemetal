@@ -13,8 +13,6 @@
 namespace bl
 {
 
-using namespace std;
-
 class Object;
 
 using ObjectInstantiationFunc = Object* (* )();
@@ -45,24 +43,24 @@ public:
     std::string_view GetParentClassName() const;
 
     /** @brief Returns the class data for this objects parent. */
-    const ClassData* GetParentClass() const;
+    ClassData* GetParentClass();
 
     /** @brief Returns all the properties that this represented class contains, not any parent or child classes. */
-    const std::span<Property* const> GetProperties() const;
+    std::span<Property*> GetProperties();
 
     /** @brief Finds a property in the heirarchy from the root Object class to whatever class this may represent. */
-    Property* FindPropertyInHeirarchy() const;
+    Property* FindPropertyInHeirarchy();
 
     /** @brief Instantiates an object of this class type. */
     Object* Instantiate() const;
 
     /** @brief Determines if a class can be cast down to another type. */
-    bool IsChildOf(std::string_view name) const;
+    bool IsChildOf(std::string_view name);
 
     /**
      * @brief Iterate through all properties on a class.
      */
-    void ForEachProperty(std::function<void(Property*)> propertyIterator) const;
+    void ForEachProperty(std::function<void(Property*)> propertyIterator);
 
 };
 
@@ -82,41 +80,64 @@ struct EnumData
     EnumData& operator=(const EnumData&) = delete;
     EnumData& operator=(EnumData&&) = default;
 
-    string_view name;
-    uint32_t typeHash;
-    unordered_map<string_view, int64_t> nameToValue;
-    unordered_map<int64_t, string_view> valueToName;
-    vector<pair<string_view, int64_t>> values;
+    std::string_view name;
+    std::size_t typeHash;
+    std::unordered_map<std::string_view, int64_t> nameToValue;
+    std::unordered_map<int64_t, std::string_view> valueToName;
+    std::vector<std::pair<std::string_view, int64_t>> values;
 
 public:
     /** @brief Returns the name of the this represented enum. */
-    string_view GetEnumName() const;
+    std::string_view GetEnumName() const;
 
     /** @brief Returns all the name value pairs. */
-    span<pair<string_view, int64_t>> GetEnumValues() const;
+    std::span<const std::pair<std::string_view, int64_t>> GetEnumValues() const;
 
     template<EnumType T>
-    span<pair<string_view, T>> GetEnumValues() const {
+    std::span<std::pair<std::string_view, T>> GetEnumValues() const {
         if (typeid(T).hash_code() != typeHash) {
             throw std::runtime_error("Invalid enum type operating on enum data!");
         }
 
         auto values = GetEnumValues();
-        return span(reinterpret_cast<pair<string_view, T>*>(values.data()), values.size());
+        return span(reinterpret_cast<std::pair<std::string_view, T>*>(values.data()), values.size());
     }
 
     /** @brief Returns the name of a specific value. */
-    string_view GetEnumValueName(int64_t value) const;
+    std::string_view GetEnumValueName(int64_t value) const;
+
+    bool EnumValueExists(std::string_view nameValue) const
+    {
+        return nameToValue.contains(nameValue);
+    }
+
+    bool EnumValueExists(int64_t value) const
+    {
+        return valueToName.contains(value);
+    }
+
+    bool GetEnumValue(std::string_view nameValue, int64_t& value) const
+    {
+        auto it = nameToValue.find(nameValue);
+        if (it == nameToValue.end()) {
+            return false;
+        }
+
+        value = it->second;
+        return true;
+    }
 
     template<EnumType T>
-    string_view GetEnumValueName(T value) const {
+    std::string_view GetEnumValueName(T value) const {
         if (typeid(T).hash_code() != typeHash) {
             throw std::runtime_error("Invalid enum type operating on enum data!");
         }
 
-        
+        auto it = valueToName.find(value);
+        if (it == valueToName.end())
+            return "";
+        return it->second;
     }
-
 };
 
 /** @brief A database containing information about all the classes used in this engine. */
@@ -125,19 +146,19 @@ class ClassDB
     ClassDB();
     ~ClassDB();
 
-    vector<ClassData> _classes;
-    vector<string_view> _classNames;
-    unordered_map<string_view, std::size_t> _nameToClassIndex;
+    std::vector<ClassData> _classes;
+    std::vector<std::string_view> _classNames;
+    std::unordered_map<std::string_view, std::size_t> _nameToClassIndex;
 
-    vector<EnumData> _enums;
-    vector<string_view> _enumNames;
-    unordered_map<string_view, std::size_t> _nameToEnumIndex;
+    std::vector<EnumData> _enums;
+    std::vector<std::string_view> _enumNames;
+    std::unordered_map<std::string_view, std::size_t> _nameToEnumIndex;
 
 public:
 
     static ClassDB* Get();
 
-    Object* Instantiate(string_view className);
+    Object* Instantiate(std::string_view className);
 
     template<typename T>
     void Register()
@@ -146,7 +167,7 @@ public:
     }
 
     template<EnumType T>
-    void RegisterEnum(std::string_view enumName, const vector<pair<string_view, T>>& values)
+    void RegisterEnum(std::string_view enumName, const std::vector<std::pair<std::string_view, T>>& values)
     {
 
         // Check if the class already exists.
@@ -180,7 +201,7 @@ public:
     void RegisterVirtualClass(std::string_view className, std::string_view parentClassName);
     void RegisterProperty(std::string_view className, ClonePtr<Property> property);
 
-    const ClassData* FindClass(std::string_view name);
+    ClassData* FindClass(std::string_view name);
     const EnumData* FindEnum(std::string_view name);
 
     std::span<std::pair<std::string_view, int64_t>> GetEnumValues(std::string_view enumName);

@@ -50,17 +50,17 @@ struct adl_serializer<glm::vec4> {
 template<>
 struct adl_serializer<glm::quat> {
     static void to_json(json& j, const glm::quat& v) {
+        j["w"] = v.w;
         j["x"] = v.x;
         j["y"] = v.y;
         j["z"] = v.z;
-        j["w"] = v.w;
     }
 
     static void from_json(json const& j, glm::quat& v) {
+        v.w = j.value("w", 0.0f);
         v.x = j.value("x", 0.0f);
         v.y = j.value("y", 0.0f);
         v.z = j.value("z", 0.0f);
-        v.w = j.value("w", 0.0f);
     }
 };
 

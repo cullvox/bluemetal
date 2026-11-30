@@ -25,6 +25,15 @@ Node::Node(const Node& node)
 
 Node::~Node() = default;
 
+nlohmann::json Node::Pack()
+{
+    // Add the name to the json pack for nodes.
+    auto js = Object::Pack();
+    js["name"] = GetName();
+
+    return js;
+}
+
 void Node::Update(float dt)
 {
     // Update children
@@ -237,23 +246,9 @@ std::vector<std::unique_ptr<Node>>& Node::GetVecChildren()
     return _children;
 }
 
-nlohmann::json Node::Pack()
+void Node::ForEachNodeInTree(std::function<bool(Node*)> func)
 {
-    nlohmann::json package;
-    package["class"] = GetClassName();
-
-    // Retrieve class property information for saving.
-
-   // nlohmann::json& properties = package["properties"];
-
-    //auto classData = db->FindClass(GetClassName());
-    //classData->ForEachProperty([this, &properties](Property* property) {
-    //    properties[property->GetName()] = property->Get(this);
-    //});
-//
-    //classData->GetProperties(GetClassName());
-
-    return {};
+    
 }
 
 void Node::RegisterClass()

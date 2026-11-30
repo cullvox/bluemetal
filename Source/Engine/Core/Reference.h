@@ -159,6 +159,10 @@ public:
         return _object == other._object;
     }
 
+    T* GetMutable() const noexcept
+    {
+        return static_cast<T*>(_object);
+    }
 
     bool Valid() const;
 };

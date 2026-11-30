@@ -35,10 +35,10 @@ public:
     Ref<T> Add(const std::filesystem::path& path, Ref<T> resource); /** @brief Adds a resource to the manager assuming it's loaded. */
 
     template <typename T>
-    Ref<T> AddSubResource(Ref<Resource> parent, Ref<T> resource); /** @brief Adds a sub-resource to a parent resource. */
+    Ref<T> AddSubResource(const std::filesystem::path& parentPath, Ref<T> resource, const std::string& subName); /** @brief Adds a sub-resource to a parent resource. */
 
-    template <typename T>
-    Ref<T> AddSubResource(Ref<Resource> parent); /** @brief Adds a sub-resource to a parent resource. */
+    // template <typename T>
+    // Ref<T> AddSubResource(Ref<Resource> parent, const std::string& name); /** @brief Adds a sub-resource to a parent resource. */
 
     void UnloadUnreferenced(); /** @brief Cleans up memory by unloading resources that aren't currently needed. Abides by a ResourceLoadOp. */
 
@@ -81,23 +81,34 @@ Ref<T> ResourceSystem::Add(const std::filesystem::path& path, Ref<T> resource)
 }
 
 template <typename T>
-Ref<T> ResourceSystem::AddSubResource(Ref<Resource> parent, Ref<T> resource)
+Ref<T> ResourceSystem::AddSubResource(const std::filesystem::path& parentPath, Ref<T> resource, const std::string& subName)
 {
-    parent->_subResources.push_back(std::move(resource));
+    auto it = _resources.find(parentPath);
+    if (it == _resources.end()) {
+        Print::Error("Adding sub resource when parent path does not exist.");
+        throw std::runtime_error("Parent path does not exist.");
+    }
+
+    Ref<Resource> parent = (*it).second;
+
+    const std::filesystem::path subPath = parentPath / subName;
+    resource->SetPath(subPath);
+    _resources[subPath] = resource;
+    parent->_subResources.push_back(resource);
     return resource;
 }
 
-template <typename T>
-Ref<T> ResourceSystem::AddSubResource(Ref<Resource> parent)
-{
-    System* system = GetSystemType<T>();
-    std::shared_ptr<Resource> resource = system->ConstructResource(typeid(T).hash_code(), ""); // Sub-resources do not have paths.
+// template <typename T>
+// Ref<T> ResourceSystem::AddSubResource(Ref<Resource> parent)
+// {
+//     System* system = GetSystemType<T>();
+//     std::shared_ptr<Resource> resource = system->ConstructResource(typeid(T).hash_code(), ""); // Sub-resources do not have paths.
 
-    if (auto res = std::dynamic_pointer_cast<T>(resource)) {
-        return AddSubResource<T>(parent, std::move(res));
-    } else {
-        throw std::runtime_error("system->ConstructResource() failed and created the wrong type.");
-    }
-}
+//     if (auto res = std::dynamic_pointer_cast<T>(resource)) {
+//         return AddSubResource<T>(parent, std::move(res));
+//     } else {
+//         throw std::runtime_error("system->ConstructResource() failed and created the wrong type.");
+//     }
+// }
 
 } // namespace bl

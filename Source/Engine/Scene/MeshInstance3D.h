@@ -22,8 +22,8 @@ public:
 
     void SetMesh(Ref<Mesh> mesh);
     void SetMaterial(Ref<MaterialInstance> material);
-    Ref<Mesh> GetMesh() const;
-    Ref<MaterialInstance> GetMaterial() const;
+    Ref<Mesh> GetMesh();
+    Ref<MaterialInstance> GetMaterial();
 
     static void RegisterClass();
 };

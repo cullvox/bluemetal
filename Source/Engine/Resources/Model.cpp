@@ -167,7 +167,7 @@ void Model::Load()
         const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(image.image.data()), image.image.size());
 
         auto texture = MakeRef<Texture2D>(bytes, format, extent);
-        AddSubResource(texture);
+        resourceSystem->AddSubResource(GetPath(), texture, image.name);
         _textures[i] = texture;
     }
 
@@ -179,7 +179,8 @@ void Model::Load()
     for (auto& material : model.materials) {
         auto instance = defaultMaterial->CreateInstance();
         instance->SetBool("material.useTriplanar", false);
-        AddSubResource(instance);
+        
+        resourceSystem->AddSubResource(GetPath(), instance, material.name);
 
         if (material.pbrMetallicRoughness.baseColorTexture.index >= 0)
         {
@@ -193,7 +194,7 @@ void Model::Load()
     if (model.materials.size() == 0) {
         auto instance = defaultMaterial->CreateInstance();
         instance->SetBool("material.useTriplanar", false);
-        AddSubResource(instance);
+        resourceSystem->AddSubResource(GetPath(), instance, "defaultMat");
 
         _materials.push_back(instance);
     }
@@ -277,7 +278,7 @@ void Model::Load()
         }
 
         auto m = MakeRef<Mesh>();
-        AddSubResource(m);
+        resourceSystem->AddSubResource(GetPath(), m, mesh.name);
         _meshes.push_back(m);
         m->Upload<Vertex>(vertices, indices);
     }

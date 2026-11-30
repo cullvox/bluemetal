@@ -8,7 +8,7 @@
 
 #define OBJECT_BOILER(name, parent) \
 public: \
-    virtual std::string_view GetClassName() override { return BL_STRINGIFY(name); } \
+    virtual std::string_view GetClassName() const override { return BL_STRINGIFY(name); } \
     constexpr static std::string_view GetStaticClassName() { return BL_STRINGIFY(name); } \
     constexpr static std::string_view GetParentClassName() { return BL_STRINGIFY(parent); } \
     static Object* Create() { return new name(); } \
@@ -17,7 +17,7 @@ private:
 
 #define OBJECT_BOILER_VIRTUAL(name, parent) \
 public: \
-    virtual std::string_view GetClassName() override { return BL_STRINGIFY(name); } \
+    virtual std::string_view GetClassName() const override { return BL_STRINGIFY(name); } \
     constexpr static std::string_view GetStaticClassName() { return BL_STRINGIFY(name); } \
     constexpr static std::string_view GetParentClassName() { return BL_STRINGIFY(parent); } \
     virtual name* Clone() override { throw std::runtime_error("Cannot clone a virtual class that hasn't been overriden."); } \
@@ -32,7 +32,7 @@ class Property;
 
 class Object : public ReferenceCounted {
 public:
-    virtual std::string_view GetClassName() { return "Object"; }
+    virtual std::string_view GetClassName() const { return "Object"; }
     constexpr static std::string_view GetStaticClassName() { return "Object"; }
     constexpr static std::string_view GetParentClassName() { return ""; }
     static Object* Create() { return new Object(); }
@@ -73,8 +73,16 @@ public:
     /** @brief Sets an object property value. */
     void Set(std::string_view name, const Variant& value);
 
+    /**
+     * Packs a node using it's serializable properties into a json object.
+     */
+    virtual nlohmann::json Pack();
+
     /** @brief Returns the static engine device, same as Engine::Get(), just a little easier to read. */
     Engine* GetEngine();
 };
+
+void to_json(nlohmann::json& json, Object& object);
+void from_json(nlohmann::json& json, Object& object);
 
 } // namespace bl

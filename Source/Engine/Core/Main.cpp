@@ -37,6 +37,8 @@
 #include <Window/Keyboard.h>
 #include <Window/Mouse.h>
 #include <Editor/EditorSystem.h>
+#include <Scene/SceneExporter.h>
+#include <Scene/SceneImporter.h>
 
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -88,12 +90,11 @@ int Main(int argc, const char** argv)
         auto physicsBody = std::make_unique<bl::CharacterBody3D>();
         physicsBody->SetName("CharacterBody");
         physicsBody->SetPosition({ 0.0f, 0.0f, -5.0f });
-        physicsBody->SetShape(shape.GetPtr());
         physicsBody->SetFriction(0.2f);
         physicsBody->SetMass(80.0f);
         physicsBody->SetRestitution(0.0f);
         physicsBody->ResetBody();
-        physicsBody->SetDOF(true, true, true, false, false, false); // Lock rotation around X and Z axis
+        physicsBody->SetDegreesOfFreedom(true, true, true, false, false, false); // Lock rotation around X and Z axis
         physicsBody->AddChild(characterNode);
         rootNode->AddChild(std::move(physicsBody));
 
@@ -158,15 +159,16 @@ int Main(int argc, const char** argv)
         JPH::Ref<JPH::Shape> floorShape = new JPH::BoxShape({ 100.0f, 1.0f, 100.0f });
         auto floorStaticBody = std::make_unique<bl::PhysicsBody3D>();
         floorStaticBody->SetName("FloorBody");
-        floorStaticBody->SetMotionType(JPH::EMotionType::Static);
+        floorStaticBody->SetMotionType(MotionType::eStatic);
         floorStaticBody->SetObjectLayer(bl::ObjectLayers::STATIC);
-        floorStaticBody->SetShape(floorShape);
         floorStaticBody->SetPosition({ 0.0f, -5.0f, 0.0f });
         floorStaticBody->SetFriction(0.8f);
         floorStaticBody->ResetBody();
-        floorStaticBody->SetDOF(true, true, true, false, true, false); // Lock rotation around Z axis
+        floorStaticBody->SetDegreesOfFreedom(true, true, true, false, true, false); // Lock rotation around Z axis
 
         floorStaticBody->AddChild(std::move(floorNode));
+
+        
 
         rootNode->AddChild(std::move(floorStaticBody));
 
@@ -249,6 +251,15 @@ int Main(int argc, const char** argv)
 
         ViewportEditor editor2;
         editor2.SetIndex(2);
+
+        SceneExporter exporter;
+        
+
+        nlohmann::json exported = exporter.Export(rootNode.get());
+        Print::Info("Packed camera: {}", exported.dump());
+
+        SceneImporter importer;
+        auto newScene = importer.BuildScene(exported);
 
         while (!window->GetCloseRequested()) {
             profiler.StartFrame();

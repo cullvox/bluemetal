@@ -44,6 +44,7 @@
 #include "Scene/Sky3D.h"
 #include "Social/Discord.h"
 #include "Window/Input.h"
+#include "Resources/Mesh.h"
 
 #include "Jolt/Core/Core.h"
 
@@ -176,6 +177,7 @@ void Engine::RegisterClasses()
     db->Register<Texture>();
     db->Register<Texture2D>();
     db->Register<NoiseTexture2D>();
+    db->Register<Mesh>();
     db->Register<Model>();
 
     // Nodes/Scene

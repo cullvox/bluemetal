@@ -27,13 +27,14 @@ using Variant = std::variant<
     glm::mat4, 
     std::string,
     std::vector<Ref<Object>>,
+    std::vector<EnumValue>,
     std::vector<int64_t>,
+    std::vector<bool>,
     std::vector<float>,
     std::vector<double>,
     std::vector<glm::vec2>,
     std::vector<glm::vec3>,
     std::vector<glm::vec4>,
-    std::vector<glm::quat>,
     std::vector<glm::mat4>,
     std::vector<std::string>>;
 
@@ -66,17 +67,17 @@ enum class VariantType
     eVector2 =          VariantTypeIndex<Variant, glm::vec2>(),
     eVector3 =          VariantTypeIndex<Variant, glm::vec3>(),
     eVector4 =          VariantTypeIndex<Variant, glm::vec4>(),
-    eQuaternion =       VariantTypeIndex<Variant, glm::quat>(),
     eMatrix4 =          VariantTypeIndex<Variant, glm::mat4>(),
     eString =           VariantTypeIndex<Variant, std::string>(),
     eObjectArray =      VariantTypeIndex<Variant, std::vector<Ref<Object>>>(),
+    eEnumerationArray = VariantTypeIndex<Variant, std::vector<EnumValue>>(),
     eIntegerArray =     VariantTypeIndex<Variant, std::vector<int64_t>>(),
+    eBooleanArray =     VariantTypeIndex<Variant, std::vector<bool>>(),
     eFloatArray =       VariantTypeIndex<Variant, std::vector<float>>(),
     eDoubleArray =      VariantTypeIndex<Variant, std::vector<double>>(),
     eVector2Array =     VariantTypeIndex<Variant, std::vector<glm::vec2>>(),
     eVector3Array =     VariantTypeIndex<Variant, std::vector<glm::vec3>>(),
     eVector4Array =     VariantTypeIndex<Variant, std::vector<glm::vec4>>(),
-    eQuaternionArray =  VariantTypeIndex<Variant, std::vector<glm::quat>>(),
     eMatrix4Array =     VariantTypeIndex<Variant, std::vector<glm::mat4>>(),
     eStringArray =      VariantTypeIndex<Variant, std::vector<std::string>>(),
 };
@@ -86,5 +87,11 @@ constexpr VariantType GetVariantType()
 {
     return static_cast<VariantType>(VariantTypeIndex<Variant, T>());
 }
+
+void to_json(nlohmann::json& j, EnumValue const& v);
+void from_json(nlohmann::json const& j, EnumValue& v);
+
+void to_json(nlohmann::json& j, Variant const& v);
+void from_json(nlohmann::json const& j, Variant& v);
 
 }

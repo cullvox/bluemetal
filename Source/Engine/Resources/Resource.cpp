@@ -2,6 +2,7 @@
 #include "Core/ClassDB.h"
 #include "Core/Print.h"
 #include "Engine/Engine.h"
+#include "ResourceSystem.h"
 
 namespace bl {
 
@@ -26,6 +27,11 @@ Resource::~Resource()
 const std::filesystem::path& Resource::GetPath()
 {
     return _path;
+}
+
+nlohmann::json Resource::Pack()
+{
+    return {{"class", GetClassName()}, {"path", GetPath()}};
 }
 
 void Resource::RegisterClass()
@@ -56,11 +62,6 @@ bool Resource::IsReady() const
 {
     auto state = GetState(); 
     return state == ResourceState::eReady || state == ResourceState::eReadyUnsaved; 
-}
-
-void Resource::AddSubResource(Ref<Resource> res)
-{
-    _subResources.push_back(res);
 }
 
 } // namespace bl

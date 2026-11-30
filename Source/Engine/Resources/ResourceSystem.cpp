@@ -35,7 +35,35 @@ Ref<Resource> ResourceSystem::Load(const std::filesystem::path& path)
         return it->second;
     }
 
-    std::ifstream file(path);
+    std::filesystem::path resourcePath = path;
+    // If this path isn't an existing path, it may be a sub-resource path.
+    if (!std::filesystem::exists(path)) {
+
+        std::filesystem::path currentPath = path;
+        // If this does not exist, it may be the child resource of another resource with this path.
+        // Look for the base json file that might own this file.
+
+        while(!currentPath.empty()) {
+        
+            if (std::filesystem::exists(currentPath)) {
+                if (currentPath.extension() == ".json") {
+                    // We may have found our root resource.
+                    // This is the file we'll try loading.
+                    resourcePath = currentPath;
+                }
+
+                // This is a file, but it's not one of our resource files.
+                // Something may have went wrong and we could have received an invalid path.
+
+                Print::Error("Invalid path given to resource system load: {}", path);
+                throw std::runtime_error("Invalid resource path!");
+            }
+            currentPath = currentPath.parent_path();
+        }
+    }
+
+
+    std::ifstream file(resourcePath);
     nlohmann::json json;
 
     std::string classType;
@@ -47,7 +75,7 @@ Ref<Resource> ResourceSystem::Load(const std::filesystem::path& path)
     }
 
     // Find a system to create the resource.
-    const ClassData* data = ClassDB::Get()->FindClass(classType);
+    ClassData* data = ClassDB::Get()->FindClass(classType);
 
     if (!data) {
         throw std::runtime_error("Could not find a resource class in class database!");
@@ -60,14 +88,16 @@ Ref<Resource> ResourceSystem::Load(const std::filesystem::path& path)
     Ref<Resource> res = Ref<Resource>(data->Instantiate()->As<Resource>());
     res->SetJson(json);
     res->SetPath(path);
+    _resources[path] = res;
 
     // Create/load the resource since it doesn't exist.
     try {
         res->Load();
         res->SetLoaded(true);
-        _resources[path] = res;
+        
     } catch (const std::exception& e) {
         Print::Error("Could not load resource: {}, {}", path, e.what());
+        _resources.extract(path);
         return {};
     }
 

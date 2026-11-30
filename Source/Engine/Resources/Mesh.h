@@ -9,12 +9,14 @@ class GraphicsSystem;
 class VulkanMesh;
 
 class Mesh : public Resource {
+    OBJECT_BOILER(Mesh, Resource)
     GraphicsSystem* _system;
     std::unique_ptr<VulkanMesh> _mesh;
     void Upload(std::span<const std::byte> bytes, std::span<uint32_t> indices);
 
 public:
     Mesh();
+    Mesh(const Mesh& other);
     Mesh(const std::filesystem::path& path);
     ~Mesh();
 
@@ -30,6 +32,8 @@ public:
     uint32_t GetIndicesCount();
 
     void Bind(VkCommandBuffer buffer);
+
+    static void RegisterClass();
 };
 
 }

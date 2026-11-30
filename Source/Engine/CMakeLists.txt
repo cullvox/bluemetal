@@ -94,12 +94,16 @@ list(APPEND Sources
   "Scene/MultiMeshInstance3D.cpp"
   "Scene/Camera3D.cpp"
   "Scene/FlyCamera3D.cpp"
+  "Scene/Shape3D.cpp"
+  "Scene/CylinderShape3D.cpp"
   "Scene/PhysicsBody3D.cpp"
   "Scene/CharacterBody3D.cpp"
   "Scene/NodeFilterIterator.cpp"
   "Scene/SceneSystem.cpp"
   "Scene/Orbit3D.cpp"
   "Scene/Sky3D.cpp"
+  "Scene/SceneExporter.cpp"
+  "Scene/SceneImporter.cpp"
 
   "Social/Discord.cpp"
 

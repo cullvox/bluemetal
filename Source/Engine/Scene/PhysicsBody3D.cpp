@@ -2,12 +2,16 @@
 #include "Engine/Engine.h"
 #include "Physics/PhysicsSystem.h"
 #include "Core/ClassDB.h"
+#include "Shape3D.h"
+#include "Core/Reflection/TProperty.h"
+#include "Core/Reflection/EnumProperty.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 
 
 namespace bl {
@@ -106,7 +110,7 @@ glm::vec3 PhysicsBody3D::GetVelocity()
     return glm::vec3(velocity.GetX(), velocity.GetY(), velocity.GetZ());
 }
 
-void PhysicsBody3D::SetVelocity(const glm::vec3& velocity)
+void PhysicsBody3D::SetVelocity(glm::vec3 velocity)
 {
     auto& bodyInterface = PhysicsSystem::Get()->GetJolt().GetBodyInterface();
     bodyInterface.SetLinearVelocity(_bodyId, JPH::Vec3(velocity.x, velocity.y, velocity.z));
@@ -141,6 +145,11 @@ void PhysicsBody3D::SetMass(float mass)
     }
 }
 
+float PhysicsBody3D::GetMass()
+{
+    return _mass;
+}
+
 void PhysicsBody3D::SetRestitution(float restitution)
 {
     _restitution = restitution;
@@ -155,49 +164,73 @@ void PhysicsBody3D::ResetBody()
     glm::vec3 position = GetPosition();
     glm::quat rotation = GetRotation();
 
-    JPH::BodyCreationSettings settings;
-    settings.SetShape(_shape);
-    settings.mPosition = JPH::Vec3(position.x, position.y, position.z);
-    settings.mRotation = JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w);
-    settings.mObjectLayer = _objectLayer;
-    settings.mMotionType = _motionType;
-    settings.mFriction = _friction;
-    settings.mRestitution = _restitution;
-    settings.mMassPropertiesOverride.mMass = _mass;
-    settings.mUserData = reinterpret_cast<uintptr_t>(this);
+    JPH::StaticCompoundShapeSettings shapeSettings;
+    for (auto& child : GetVecChildren()) {
+        if (!child->IsA("Shape3D")) return;
+
+        Shape3D* shape = child->As<Shape3D>();
+        glm::vec3 pos = shape->GetWorldPosition();
+        glm::quat rot = shape->GetWorldRotation();
+
+        shapeSettings.AddShape(JPH::Vec3(pos.x, pos.y, pos.z), JPH::Quat(rot.x, rot.y, rot.z, rot.w), shape->GetShape());
+    }
+
+    auto result = shapeSettings.Create();
+
+    JPH::EMotionType jphMotion;
+    switch (_motionType) {
+        case MotionType::eDynamic:
+            jphMotion = JPH::EMotionType::Dynamic;
+            break;
+        case MotionType::eKinematic:
+            jphMotion = JPH::EMotionType::Kinematic;
+            break;
+        case MotionType::eStatic:
+            jphMotion = JPH::EMotionType::Static;
+            break;
+    }
+
+    JPH::BodyCreationSettings bodySettings;
+    bodySettings.SetShape(result.Get());
+    bodySettings.mPosition = JPH::Vec3(position.x, position.y, position.z);
+    bodySettings.mRotation = JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w);
+    bodySettings.mObjectLayer = _objectLayer;
+    bodySettings.mMotionType = jphMotion;
+    bodySettings.mFriction = _friction;
+    bodySettings.mRestitution = _restitution;
+    bodySettings.mMassPropertiesOverride.mMass = _mass;
+    bodySettings.mUserData = reinterpret_cast<uintptr_t>(this);
 
     if (!_bodyId.IsInvalid())
         bodyInterface.RemoveBody(_bodyId);
 
-    _bodyId = bodyInterface.CreateAndAddBody(settings, JPH::EActivation::Activate);
+    _bodyId = bodyInterface.CreateAndAddBody(bodySettings, JPH::EActivation::Activate);
 }
 
-void PhysicsBody3D::SetObjectLayer(JPH::ObjectLayer objectLayer)
+void PhysicsBody3D::SetObjectLayer(int64_t objectLayer)
 {
+    _objectLayer = static_cast<JPH::ObjectLayer>(objectLayer);
     auto& bodyInterface = PhysicsSystem::Get()->GetJolt().GetBodyInterface();
-    bodyInterface.SetObjectLayer(_bodyId, objectLayer);
+    bodyInterface.SetObjectLayer(_bodyId, _objectLayer);
 }
 
-void PhysicsBody3D::SetMotionType(JPH::EMotionType motionType)
+int64_t PhysicsBody3D::GetObjectLayer()
+{
+    return static_cast<int64_t>(_objectLayer);
+}
+
+void PhysicsBody3D::SetMotionType(MotionType motionType)
 {
     _motionType = motionType;
+    ResetBody();
 }
 
-void PhysicsBody3D::SetShape(JPH::Shape* shape)
+MotionType PhysicsBody3D::GetMotionType()
 {
-    _shape = shape;
-    if (_bodyId.IsInvalid()) {
-        return;
-    }
-
-    auto& bodyInterface = PhysicsSystem::Get()->GetJolt().GetBodyInterface();
-    bodyInterface.SetShape(_bodyId, shape, false, JPH::EActivation::Activate);
+    return _motionType;
 }
 
-
-void PhysicsBody3D::SetDOF(
-    bool allowTranslationX, bool allowTranslationY, bool allowTranslationZ,
-    bool allowRotationX, bool allowRotationY, bool allowRotationZ)
+void PhysicsBody3D::UpdateConstraints()
 {
     auto& jolt = PhysicsSystem::Get()->GetJolt();
 
@@ -206,41 +239,148 @@ void PhysicsBody3D::SetDOF(
     {
         JPH::Body &body = lock.GetBody();
 
+        if (_dofConstraint)
+            jolt.RemoveConstraint(_dofConstraint);
+
         JPH::SixDOFConstraintSettings settings;
 
-        if (!allowTranslationX) {
+        if (!_allowTranslateX) {
             settings.MakeFixedAxis(JPH::SixDOFConstraintSettings::EAxis::TranslationX);
         }
 
-        if (!allowTranslationY) {
+        if (!_allowTranslateY) {
             settings.MakeFixedAxis(JPH::SixDOFConstraintSettings::EAxis::TranslationY);
         }
 
-        if (!allowTranslationZ) {
+        if (!_allowTranslateZ) {
             settings.MakeFixedAxis(JPH::SixDOFConstraintSettings::EAxis::TranslationZ);
         }
 
-        if (!allowRotationX) {
+        if (!_allowRotationX) {
             settings.MakeFixedAxis(JPH::SixDOFConstraintSettings::EAxis::RotationX);
         }
 
-        if (!allowRotationY) {
+        if (!_allowRotationY) {
             settings.MakeFixedAxis(JPH::SixDOFConstraintSettings::EAxis::RotationY);
         }
 
-        if (!allowRotationZ) {
+        if (!_allowRotationZ) {
             settings.MakeFixedAxis(JPH::SixDOFConstraintSettings::EAxis::RotationZ);
         }
 
-        JPH::Ref<JPH::SixDOFConstraint> constraint = new JPH::SixDOFConstraint(JPH::Body::sFixedToWorld, body, settings);
-        jolt.AddConstraint(constraint);
+        _dofConstraint = new JPH::SixDOFConstraint(JPH::Body::sFixedToWorld, body, settings);
+        jolt.AddConstraint(_dofConstraint);
     }
+}
+
+float PhysicsBody3D::GetFriction()
+{
+    return _friction;
+}
+
+float PhysicsBody3D::GetRestitution()
+{
+    return _restitution;
+}
+
+void PhysicsBody3D::SetDegreesOfFreedom(bool allowTranslationX, bool allowTranslationY, bool allowTranslationZ, bool allowRotationX, bool allowRotationY, bool allowRotationZ)
+{
+    _allowTranslateX = allowTranslationX;
+    _allowTranslateY = allowTranslationY;
+    _allowTranslateZ = allowTranslationZ;
+    _allowRotationX = allowRotationX;
+    _allowRotationY = allowRotationY;
+    _allowRotationZ = allowRotationZ;
+    UpdateConstraints();
+}
+
+void PhysicsBody3D::SetDOFTranslationX(bool allowTranslationX)
+{
+    _allowTranslateX = allowTranslationX;
+    UpdateConstraints();
+}
+
+void PhysicsBody3D::SetDOFTranslationY(bool allowTranslationY)
+{
+    _allowTranslateY = allowTranslationY;
+    UpdateConstraints();
+}
+
+void PhysicsBody3D::SetDOFTranslationZ(bool allowTranslationZ)
+{
+    _allowTranslateZ = allowTranslationZ;
+    UpdateConstraints();
+}
+
+void PhysicsBody3D::SetDOFRotationX(bool allowRotationX)
+{
+    _allowRotationX = allowRotationX;
+    UpdateConstraints();
+}
+
+void PhysicsBody3D::SetDOFRotationY(bool allowRotationY)
+{
+    _allowRotationY = allowRotationY;
+    UpdateConstraints();
+}
+
+void PhysicsBody3D::SetDOFRotationZ(bool allowRotationZ)
+{
+    _allowRotationZ = allowRotationZ;
+    UpdateConstraints();
+}
+
+bool PhysicsBody3D::GetDOFTranslationX()
+{
+    return _allowTranslateX;
+}
+
+bool PhysicsBody3D::GetDOFTranslationY()
+{
+    return _allowTranslateY;
+}
+
+bool PhysicsBody3D::GetDOFTranslationZ()
+{
+    return _allowTranslateZ;
+}
+
+bool PhysicsBody3D::GetDOFRotationX()
+{
+    return _allowRotationX;
+}
+
+bool PhysicsBody3D::GetDOFRotationY()
+{
+    return _allowRotationY;
+}
+
+bool PhysicsBody3D::GetDOFRotationZ()
+{
+    return _allowRotationZ;
 }
 
 void PhysicsBody3D::RegisterClass()
 {
     auto db = ClassDB::Get();
+
+    db->RegisterEnum<MotionType>("MotionType", {{"dynamic", MotionType::eDynamic}, {"kinematic", MotionType::eKinematic}, {"static", MotionType::eStatic}});
+
     db->RegisterClass("PhysicsBody3D", "Node3D", &PhysicsBody3D::Create);
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, glm::vec3>>("velocity", PropertyFlags::Editor, &PhysicsBody3D::SetVelocity, &PhysicsBody3D::GetVelocity));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, float>>("friction", PropertyFlags::Editor, &PhysicsBody3D::SetFriction, &PhysicsBody3D::GetFriction));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, float>>("mass", PropertyFlags::Editor, &PhysicsBody3D::SetMass, &PhysicsBody3D::GetMass));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, float>>("restitution", PropertyFlags::Editor, &PhysicsBody3D::SetRestitution, &PhysicsBody3D::GetRestitution));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TEnumProperty<PhysicsBody3D, MotionType>>("MotionType", "motionType", PropertyFlags::Editor, &PhysicsBody3D::SetMotionType, &PhysicsBody3D::GetMotionType));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, int64_t>>("objectLayer", PropertyFlags::Editor, &PhysicsBody3D::SetObjectLayer, &PhysicsBody3D::GetObjectLayer));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, bool>>("dofTranslationX", PropertyFlags::Editor, &PhysicsBody3D::SetDOFTranslationX, &PhysicsBody3D::GetDOFTranslationX));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, bool>>("dofTranslationY", PropertyFlags::Editor, &PhysicsBody3D::SetDOFTranslationY, &PhysicsBody3D::GetDOFTranslationY));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, bool>>("dofTranslationZ", PropertyFlags::Editor, &PhysicsBody3D::SetDOFTranslationZ, &PhysicsBody3D::GetDOFTranslationZ));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, bool>>("dofRotationX", PropertyFlags::Editor, &PhysicsBody3D::SetDOFRotationX, &PhysicsBody3D::GetDOFRotationX));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, bool>>("dofRotationY", PropertyFlags::Editor, &PhysicsBody3D::SetDOFRotationY, &PhysicsBody3D::GetDOFRotationY));
+    db->RegisterProperty("PhysicsBody3D", MakeClone<TProperty<PhysicsBody3D, bool>>("dofRotationZ", PropertyFlags::Editor, &PhysicsBody3D::SetDOFRotationZ, &PhysicsBody3D::GetDOFRotationZ));
+
+    
 }
 
 } // namespace bl

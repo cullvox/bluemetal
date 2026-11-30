@@ -111,4 +111,41 @@ void Object::RegisterClass()
     db->RegisterClass("Object", "", &Object::Create);
 }
 
+nlohmann::json Object::Pack()
+{
+    nlohmann::json package;
+
+
+    package["class"] = GetClassName();
+
+    // Retrieve class property information for saving.
+
+    nlohmann::json& properties = package["properties"];
+
+    auto classData = ClassDB::Get()->FindClass(GetClassName());
+    classData->ForEachProperty([this, &properties](Property* property) {
+        if ((property->GetFlags() & PropertyFlags::Editor) != PropertyFlags::None)
+            properties[property->GetName()] = property->Get(this);
+    });
+
+    nlohmann::json& instanceProperties = package["instanceProperties"];
+
+    for (auto property : GetInstanceProperties()) {
+        if ((property->GetFlags() & PropertyFlags::Editor) != PropertyFlags::None)
+            instanceProperties[property->GetName()] = property->Get(this);
+    }
+
+    return package;
+}
+
+void to_json(nlohmann::json& json, Object& object)
+{
+    json = object.Pack();
+}
+
+void from_json(nlohmann::json& json, Object& object)
+{
+    throw std::runtime_error("Still need to work on unpacking.");
+}
+
 } // namespace bl

@@ -116,9 +116,9 @@ public:
      */
     const std::filesystem::path& GetPath();
 
-    static void RegisterClass();
+    virtual nlohmann::json Pack() override;
 
-    void AddSubResource(Ref<Resource> res);
+    static void RegisterClass();
 };
 
 } // namespace bl

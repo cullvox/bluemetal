@@ -5,6 +5,21 @@
 namespace bl
 {
 
+std::string_view EnumData::GetEnumName() const
+{
+    return name;
+}
+
+std::span<const std::pair<std::string_view, int64_t>> EnumData::GetEnumValues() const
+{
+    return std::span{values};
+}
+
+std::string_view EnumData::GetEnumValueName(int64_t value) const
+{
+    return valueToName.at(value);
+}
+
 ClassDB::ClassDB()
 {
 }
@@ -147,13 +162,22 @@ std::string_view ClassDB::GetClassParent(const std::string_view className)
     return classData.parentClassName;
 }
 
-const ClassData* ClassDB::FindClass(std::string_view name)
+ClassData* ClassDB::FindClass(std::string_view name)
 {
     auto it = _nameToClassIndex.find(name);
     if (it == _nameToClassIndex.end()) {
         return nullptr;
     }
     return &_classes[it->second];
+}
+
+const EnumData* ClassDB::FindEnum(std::string_view name)
+{
+    auto it = _nameToEnumIndex.find(name);
+    if (it == _nameToEnumIndex.end()) {
+        return nullptr;
+    }
+    return &_enums[it->second];
 }
 
 std::span<std::pair<std::string_view, int64_t>> ClassDB::GetEnumValues(std::string_view enumName)
@@ -227,6 +251,7 @@ Property* ClassDB::FindPropertyInClassRecursive(std::string_view name, std::stri
     return nullptr;
 }
 
+
 std::string_view ClassData::GetClassName() const
 {
     return name;
@@ -237,24 +262,24 @@ std::string_view ClassData::GetParentClassName() const
     return parentClassName;
 }
 
-const ClassData* ClassData::GetParentClass() const
+ClassData* ClassData::GetParentClass()
 {
     return ClassDB::Get()->FindClass(parentClassName);
 }
 
-const std::span<Property* const> ClassData::GetProperties() const
+std::span<Property*> ClassData::GetProperties()
 {
     return std::span{userPropertyPointers.begin(), userPropertyPointers.end()};
 }
 
-Property* ClassData::FindPropertyInHeirarchy() const
+Property* ClassData::FindPropertyInHeirarchy()
 {
     return nullptr;
 }
 
-bool ClassData::IsChildOf(std::string_view name) const
+bool ClassData::IsChildOf(std::string_view name)
 {
-    const ClassData* parent = GetParentClass();
+    ClassData* parent = GetParentClass();
     while (parent) {
         if (parent->GetClassName() == name)
             return true;
@@ -267,7 +292,24 @@ bool ClassData::IsChildOf(std::string_view name) const
 
 Object* ClassData::Instantiate() const
 {
+    if (!instantiationFunc) {
+        Print::Error("Cannot instantiate a {}.", name);
+    }
+
     return instantiationFunc();
+}
+
+void ClassData::ForEachProperty(std::function<void(Property*)> propertyIterator)
+{
+    // Recursively goes through each of this and parent classes properties.
+    ClassData* classData = this;
+    while (classData) {
+        for (auto& property : classData->GetProperties()) {
+            propertyIterator(property);
+        }
+
+        classData = classData->GetParentClass();
+    }
 }
 
 }

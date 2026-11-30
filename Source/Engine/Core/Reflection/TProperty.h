@@ -103,6 +103,21 @@ public:
             return (static_cast<TClass*>(object)->*_getter)();
         }
     }
+
+    virtual Variant Get(Object* object) const
+    {
+        if (dynamic_cast<TClass*>(object) == nullptr)
+        {
+            Print::Error("Invalid object ({}) on property getter class ({}).", object->GetClassName(), TClass::GetStaticClassName());
+            return Variant{};
+        }
+
+        if constexpr (IsObjectRef) {
+            return (static_cast<TClass*>(object)->*_getter)().template Cast<Object>();
+        } else {
+            return (static_cast<TClass*>(object)->*_getter)();
+        }
+    }
 };
 
 template<NonConst TClass, typename TValue>

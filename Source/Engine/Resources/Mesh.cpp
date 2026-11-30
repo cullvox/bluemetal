@@ -3,6 +3,8 @@
 #include "Graphics/GraphicsSystem.h"
 #include "Graphics/Vulkan.h"
 #include "Graphics/VulkanMesh.h"
+#include "Core/ClassDB.h"
+#include "Core/Reflection/TProperty.h"
 
 namespace bl {
 
@@ -10,6 +12,12 @@ Mesh::Mesh()
     : Resource()
 {
     _system = GraphicsSystem::Get();
+}
+
+Mesh::Mesh(const Mesh& other)
+    : Resource(other)
+{
+    throw std::runtime_error("Cannot copy a mesh yet!");
 }
 
 Mesh::Mesh(const std::filesystem::path& path)
@@ -46,5 +54,12 @@ uint32_t Mesh::GetIndicesCount()
 {
     return _mesh->GetIndicesCount();
 }
+
+void Mesh::RegisterClass()
+{
+    auto db = ClassDB::Get();
+    db->RegisterClass("Mesh", "Resource", &Mesh::Create);
+}
+
 
 }

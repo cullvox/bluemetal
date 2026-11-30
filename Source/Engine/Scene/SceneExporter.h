@@ -11,7 +11,7 @@ public:
     SceneExporter();
     ~SceneExporter();
 
-    void Export(Node* rootNode);
+    nlohmann::json Export(Node* rootNode);
 
 };
 
